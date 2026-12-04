@@ -1,414 +1,142 @@
-# Volume Control
+---
+sidebar_position: 6
+title: Volume
+description: Channel, item and global volume, and volume transitions
+---
 
-Control audio levels across individual channels or all channels simultaneously. For automated volume control, check out the [Volume Ducking](./volume-ducking.md) documentation.
+# Volume
 
-## setChannelVolume
+The volume you hear is the product of independent parts, so changing one never overwrites
+another:
 
-Sets the volume for a specific audio channel.
+**channel volume × item volume × global volume × ducking × fade**
 
-### Syntax
-
-```typescript
-setChannelVolume(
-  channelNumber: number, 
-  volume: number,
-  transitionDuration?: number,
-  easing?: EasingType
-): Promise<void>
+```ts
+await setChannelVolume(0, 0.8); // channel
+await queueAudio('/sfx/quiet.mp3', 0, { volume: 0.5 }); // item: plays at 0.4
+await setGlobalVolume(0.5); // master: now 0.2
+console.log(getCurrentAudioInfo(0)?.volume); // 0.2, the effective output volume
 ```
 
-### Parameters
+## Channel volume
 
-- `channelNumber` (number): The channel number (0-based index)
-- `volume` (number): Volume level between 0.0 (muted) and 1.0 (full volume)
-- `transitionDuration` (number, optional): Smooth transition duration in milliseconds
-- `easing` (EasingType, optional): Easing function for smooth transitions ('linear' | 'ease-in' | 'ease-out' | 'ease-in-out')
-
-### Easing Type Properties
-```typescript
-enum EasingType {
-  EaseIn = 'ease-in',
-  EaseInOut = 'ease-in-out',
-  EaseOut = 'ease-out',
-  Linear = 'linear'
-}
-```
-
-### Examples
-
-```typescript
-import { setChannelVolume } from 'audioq';
-
-// Set channel 0 to half volume
-await setChannelVolume(0, 0.5);
-
-// Mute channel 1
-await setChannelVolume(1, 0);
-
-// Set channel 2 to full volume
-await setChannelVolume(2, 1.0);
-
-// Smooth volume transitions with easing
-await setChannelVolume(0, 0.3, 500, EasingType.EaseOut); // Fade to 30% over 500ms
-await setChannelVolume(1, 1.0, 200, EasingType.EaseIn);  // Quick fade to 100%
-
-class GameAudioManager {
-  private musicVolume: number = 0.7;
-  private sfxVolume: number = 0.8;
-
-  async updateMusicVolume(volume: number): Promise<void> {
-    this.musicVolume = volume;
-    await setChannelVolume(0, volume); // Music channel
-  }
-
-  async updateSFXVolume(volume: number): Promise<void> {
-    this.sfxVolume = volume;
-    await setChannelVolume(1, volume); // SFX channel
-  }
-
-  async muteAllAudio(): Promise<void> {
-    await setChannelVolume(0, 0); // Mute music
-    await setChannelVolume(1, 0); // Mute SFX
-  }
-
-  async restoreVolumes(): Promise<void> {
-    await setChannelVolume(0, this.musicVolume);
-    await setChannelVolume(1, this.sfxVolume);
-  }
-}
-```
-
-## getChannelVolume
-
-Retrieves the current volume level for a specific channel.
-
-### Syntax
-
-```typescript
-getChannelVolume(channelNumber?: number = 0): number
-```
-
-### Returns
-
-- `number`: Current volume level (0.0 to 1.0)
-
-### Examples
-
-```typescript
-import { getChannelVolume, setChannelVolume } from 'audioq';
-
-// Set and then get volume
-await setChannelVolume(0, 0.75);
-const currentVolume = getChannelVolume(0);
-console.log(currentVolume); // 0.75
-
-// Check if channel is muted
-if (getChannelVolume(1) === 0) {
-  console.log('Channel 1 is muted');
-}
-```
-
-
-## setAllChannelsVolume
-
-Sets the same volume level for all active audio channels.
-
-### Syntax
-
-```typescript
+```ts signature
+setChannelVolume(channelNumber: number, volume: number, transitionDuration?: number, easing?: EasingType): Promise<void>
+getChannelVolume(channelNumber?: number): number
+getAllChannelsVolume(): number[]
 setAllChannelsVolume(volume: number): Promise<void>
 ```
 
-### Parameters
+Volumes are clamped to 0-1; `NaN` leaves the volume unchanged. Setting a volume works on idle
+channels too and applies to what plays next.
 
-- `volume` (number): Volume level between 0.0 (muted) and 1.0 (full volume)
-
-### Examples
-
-```typescript
-import { setAllChannelsVolume, getChannelVolume } from 'audioq';
-
-// Set all channels to 50% volume
-await setAllChannelsVolume(0.5);
-
-// Mute all channels
-await setAllChannelsVolume(0);
-
-// Full volume for all channels
-await setAllChannelsVolume(1.0);
-
-// Verify the change
-console.log('Channel 0 volume:', getChannelVolume(0)); // 1.0
-console.log('Channel 1 volume:', getChannelVolume(1)); // 1.0
+```ts
+await setChannelVolume(1, 0.3);
+await setChannelVolume(1, 1, 500, EasingType.EaseIn); // over 500 ms
+await setAllChannelsVolume(0.7);
+console.log(getAllChannelsVolume()); // one entry per channel up to the highest used
 ```
 
-## getAllChannelsVolume
+## Transitions
 
-Gets the volume levels for all channels.
-
-### Syntax
-
-```typescript
-getAllChannelsVolume(): number[]
-```
-
-### Returns
-
-- `number[]`: Array of volume levels (0.0 to 1.0) for each channel
-
-### Examples
-
-```typescript
-import { getAllChannelsVolume } from 'audioq';
-
-// Get all channel volumes
-const volumes = getAllChannelsVolume();
-volumes.forEach((volume, index) => {
-  console.log(`Channel ${index}: ${Math.round(volume * 100)}%`);
-});
-
-// Check if any channel is muted
-const hasMutedChannel = getAllChannelsVolume().some(vol => vol === 0);
-```
-
-## setGlobalVolume
-
-Sets a global volume multiplier that affects all channels while preserving their relative volume levels.
-
-### Syntax
-
-```typescript
-setGlobalVolume(volume: number): Promise<void>
-```
-
-### Parameters
-
-- `volume` (number): Global volume multiplier between 0.0 (muted) and 1.0 (full volume)
-
-### How Global Volume Works
-
-The global volume acts as a **multiplier** - it scales all channel volumes proportionally while preserving their individual settings. This is perfect for implementing an app volume slider in your UI.
-
-### Examples
-
-```typescript
-import { setGlobalVolume, setChannelVolume } from 'audioq';
-
-// Set up different audio types with individual volumes
-await setChannelVolume(0, 0.3); // SFX channel at 30%
-await setChannelVolume(1, 0.7); // Music channel at 70%
-await setChannelVolume(2, 0.5); // Voice channel at 50%
-
-// User adjusts global volume slider to 50%
-await setGlobalVolume(0.5);
-
-// Actual playback volumes become:
-// - SFX: 30% × 50% = 15%
-// - Music: 70% × 50% = 35%
-// - Voice: 50% × 50% = 25%
-
-// Channel volumes remain at their original settings (0.3, 0.7, 0.5)
-// So when global volume is increased, ratios are preserved
-await setGlobalVolume(1.0); // Back to full volume
-// - SFX: 30% × 100% = 30%
-// - Music: 70% × 100% = 70%
-// - Voice: 50% × 100% = 50%
-
-// Quick mute all audio without losing individual settings
-await setGlobalVolume(0); // Mute everything
-await setGlobalVolume(1.0); // Restore with all ratios intact
-```
-
-### Difference from setAllChannelsVolume
-
-```typescript
-// setAllChannelsVolume() sets all channels to the SAME volume
-await setChannelVolume(0, 0.3);
-await setChannelVolume(1, 0.7);
-await setAllChannelsVolume(0.5); // Both channels now at 0.5
-
-// setGlobalVolume() MULTIPLIES all channels by the same amount
-await setChannelVolume(0, 0.3);
-await setChannelVolume(1, 0.7);
-await setGlobalVolume(0.5); // Channel 0 at 0.15, Channel 1 at 0.35
-```
-
-## getGlobalVolume
-
-Gets the current global volume multiplier.
-
-### Syntax
-
-```typescript
-getGlobalVolume(): number
-```
-
-### Returns
-
-- `number`: Current global volume multiplier (0.0 to 1.0)
-
-### Examples
-
-```typescript
-import { getGlobalVolume, setGlobalVolume } from 'audioq';
-
-// Get current global volume
-const globalVol = getGlobalVolume(); // Returns current global volume (0-1)
-console.log(`Global volume: ${(globalVol * 100).toFixed(0)}%`);
-
-// Check if globally muted
-if (getGlobalVolume() === 0) {
-  console.log('All audio is globally muted');
-}
-
-// Save and restore global volume
-const savedVolume = getGlobalVolume();
-await setGlobalVolume(0); // Temporarily mute
-// ... do something ...
-await setGlobalVolume(savedVolume); // Restore
-
-// Display in UI
-function updateVolumeDisplay(): void {
-  const volume = getGlobalVolume();
-  const percentage = Math.round(volume * 100);
-  document.getElementById('volume-display')!.textContent = `${percentage}%`;
-  document.getElementById('volume-slider')!.value = volume.toString();
-}
-```
-
-## transitionVolume
-
-Low-level function for smooth volume transitions with full control.
-
-### Syntax
-
-```typescript
-transitionVolume(
-  channelNumber: number,
-  targetVolume: number,
-  duration?: number,
-  easing?: EasingType
-): Promise<void>
-```
-
-### Parameters
-
-- `channelNumber` (number): The channel number to transition
-- `targetVolume` (number): Target volume level (0-1)
-- `duration` (number, optional): Transition duration in milliseconds (defaults to 250)
-- `easing` (EasingType, optional): Easing function type (defaults to 'ease-out')
-
-### Examples
-
-```typescript
-import { transitionVolume } from 'audioq';
-
-// Smooth duck to 20% over 300ms
-await transitionVolume(0, 0.2, 300, EasingType.EaseIn);
-
-// Quick fade to 80% 
-await transitionVolume(1, 0.8, 100, EasingType.Linear);
-```
-
-## getFadeConfig
-
-Gets the predefined configuration for fade types.
-
-### Syntax
-
-```typescript
-getFadeConfig(fadeType: FadeType): FadeConfig
-```
-
-### Parameters
-
-- `fadeType` (FadeType): 'dramatic' | 'gentle' | 'linear'
-
-### Returns
-
-```typescript
-interface FadeConfig {
-  duration: number;        // Duration in milliseconds for the fade transition
-  pauseCurve: EasingType;  // Easing curve to use when pausing (fading out)
-  resumeCurve: EasingType; // Easing curve to use when resuming (fading in)
-}
-```
-
-### Examples
-
-```typescript
-import { getFadeConfig } from 'audioq';
-
-// Get gentle fade configuration
-const config = getFadeConfig('gentle');
-console.log(`Duration: ${config.duration}ms`);
-console.log(`Pause curve: ${config.pauseCurve}`);
-console.log(`Resume curve: ${config.resumeCurve}`);
-
-// Use config for custom transitions
-const dramatic = getFadeConfig('dramatic');
-await transitionVolume(0, 0, dramatic.duration, dramatic.pauseCurve);
-```
-
-## cancelVolumeTransition
-
-Cancels an active volume transition on a specific channel.
-
-### Syntax
-
-```typescript
+```ts signature
+transitionVolume(channelNumber: number, targetVolume: number, duration?: number, easing?: EasingType): Promise<void>
 cancelVolumeTransition(channelNumber: number): void
-```
-
-### Examples
-
-```typescript
-import { transitionVolume, cancelVolumeTransition } from 'audioq';
-
-// Start a long fade
-transitionVolume(0, 0, 5000); // 5 second fade out
-
-// Cancel it after 1 second
-setTimeout(() => {
-  cancelVolumeTransition(0);
-  console.log('Fade cancelled');
-}, 1000);
-```
-
-## cancelAllVolumeTransitions
-
-Cancels all active volume transitions across all channels.
-
-### Syntax
-
-```typescript
 cancelAllVolumeTransitions(): void
 ```
 
-### Examples
+`transitionVolume` is `setChannelVolume` with a duration (default 250 ms). A new transition
+replaces a running one; canceling stops it where it is. A transition waits while its channel is
+paused and continues on resume, so a fade-out is not used up during a pause.
 
-```typescript
-import { cancelAllVolumeTransitions, stopAllAudio } from 'audioq';
+```ts
+void transitionVolume(0, 0, 3000, EasingType.Linear); // slow fade to silence
+cancelVolumeTransition(0); // stop halfway
+```
 
-// Emergency stop all transitions
-cancelAllVolumeTransitions();
+Easing types: `EasingType.Linear`, `EaseIn`, `EaseOut` (default), `EaseInOut`.
 
-// Clean up before scene change
-async function changeScene(): Promise<void> {
-  cancelAllVolumeTransitions();
-  await stopAllAudio();
-  loadNewScene();
+## Global volume
+
+```ts signature
+setGlobalVolume(volume: number): Promise<void>
+getGlobalVolume(): number
+```
+
+A master volume that multiplies every channel. `destroyAllChannels()` resets it to 1.
+
+## Muting
+
+```ts signature
+setMuted(muted: boolean): void
+isMuted(): boolean
+setChannelMuted(channelNumber: number, muted: boolean): void
+isChannelMuted(channelNumber?: number): boolean
+```
+
+Muting keeps every volume, so unmuting restores the mix exactly. Audio keeps playing while muted
+(use pausing to stop it). Muting is instant; a crossfade's fading tail goes silent too.
+
+```ts
+setMuted(!isMuted()); // a mute button for everything
+setChannelMuted(0, true); // just the music
+console.log(isChannelMuted(0), getChannelVolume(0)); // true, and the volume is unchanged
+```
+
+`getCurrentAudioInfo().volume` reports 0 while muted. `destroyAllChannels()` unmutes.
+
+## Stereo panning
+
+```ts signature
+setChannelPan(channelNumber: number, pan: number): void
+getChannelPan(channelNumber?: number): number
+```
+
+Places a channel from -1 (left) through 0 (center) to 1 (right), for example footsteps or a
+character speaking from one side. Values outside are clamped; `NaN` throws a `RangeError`.
+
+```ts
+setChannelPan(1, -0.8);
+await queueAudio('/sfx/footsteps.mp3', 1);
+setChannelPan(1, 0.8); // moves while playing
+```
+
+Panning routes the channel through the Web Audio API, so it works for same-origin audio,
+[preloaded](preloading) files, and CORS audio queued with `crossOrigin: 'anonymous'`. Other
+audio plays centered and a warning is logged. It is ignored when `webAudio` is `'off'` and in
+browsers without `StereoPannerNode` (Safari before 14.1).
+
+## Visualizers and level meters
+
+```ts signature
+getChannelAnalyzer(channelNumber: number): AnalyserNode | undefined
+```
+
+Returns the browser's own [`AnalyserNode`](https://developer.mozilla.org/docs/Web/API/AnalyserNode)
+for a channel, measuring what it plays after volume, fades and panning (crossfades included).
+Each channel has one; repeated calls return the same node. Tune it with `fftSize` and
+`smoothingTimeConstant`.
+
+```ts
+const analyzer = getChannelAnalyzer(0);
+if (analyzer) {
+  analyzer.fftSize = 64; // 32 frequency bands
+  const bands = new Uint8Array(analyzer.frequencyBinCount);
+  const draw = (): void => {
+    analyzer.getByteFrequencyData(bands); // 0-255 per band: draw bars from it
+    requestAnimationFrame(draw);
+  };
+  draw();
 }
 ```
 
-## Next Steps
+Like panning, it routes the channel through the Web Audio API, so it measures same-origin,
+[preloaded](preloading) or CORS audio (others play but read as silence). It returns `undefined`
+when `webAudio` is `'off'` or the browser has no Web Audio.
 
-For advanced volume control techniques, check out the [Volume Ducking](./volume-ducking.md) system.
+## iOS
 
-Now that you understand the volume system, explore:
-
-- **[Advanced Queue Manipulation](./advanced-queue-manipulation.md)** - Precise queue control and monitoring
-- **[Audio Information](./audio-information.md)** - Get real-time audio data
-- **[Queue Management](./queue-management.md)** - Control audio queues
-- **[Event Listeners](./event-listeners.md)** - Setting up Event Listeners
-- **[Examples](../getting-started/basic-usage)** - Real-world event handling patterns 
+iOS ignores the audio element's volume. AudioQ routes a sound through the Web Audio API there while
+its volume is between silent and full, so all of the above works; full-volume audio stays native
+so lock-screen and background playback keep working. See
+[iOS and Web Audio](configuration#ios-and-web-audio).

@@ -62,8 +62,11 @@ console.log(getFadeConfig(FadeType.Gentle));
 ```
 
 `resumeWithFade` reuses the fade type and length of the pause unless you pass others. Resuming
-(or toggling) while a fade-out is still running cancels the pause and fades back in, so rapid
-clicks never leave audio stuck. Fades are timer-based and finish in background tabs.
+(`resumeChannel`, `resumeWithFade`, or toggling) while a fade-out is still running cancels the
+pause and fades back in from where the fade-out got to, so rapid clicks never leave audio stuck
+or jump in volume. A fade that starts part-way takes the matching share of its length: coming back
+from 75% takes a quarter of it. If the sound ends while it is fading out, the channel still pauses:
+the next item waits until you resume. Fades are timer-based and finish in background tabs.
 
 ## Pausing while the page is hidden
 

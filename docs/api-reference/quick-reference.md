@@ -65,6 +65,7 @@ default to 0 where shown with `?`.
 | `setMuted(muted)` / `isMuted()`                        | Mute everything              |
 | `setChannelMuted(channel, muted)` / `isChannelMuted(channel?)` | Mute one channel     |
 | `setChannelPan(channel, pan)` / `getChannelPan(channel?)` | Stereo position (-1 to 1) |
+| `setChannelWebAudio(channel, mode?)` / `getChannelWebAudio(channel?)` | Web Audio per channel (`'auto'`, `'force'`, `'off'`) |
 | `getChannelAnalyzer(channel)`                          | AnalyserNode for visualizers |
 | `setVolumeDucking(config)` / `clearVolumeDucking()`    | Duck under a priority channel |
 

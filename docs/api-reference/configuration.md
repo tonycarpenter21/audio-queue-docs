@@ -109,6 +109,27 @@ await queueAudio('https://cdn.example.com/music.mp3', 0, { crossOrigin: 'anonymo
 console.log(getWebAudioSupport()); // { available, isIOS, usingWebAudio, reason }
 ```
 
+### Per channel
+
+```ts signature
+setChannelWebAudio(channelNumber: number, mode?: WebAudioMode): void
+getChannelWebAudio(channelNumber?: number): WebAudioMode
+```
+
+On iOS, routing a sound that is already playing stalls it for a few hundred milliseconds, so in
+`'auto'` mode the first fade or volume change on a playing sound starts with a brief gap. When a
+channel carries one kind of sound, pick its mode: `'force'` for sound effects routes every item
+from the start (smooth fades and volume, but silent while the phone is locked), and `'off'` for
+music, podcasts and audiobooks never routes (lock-screen and background playback always work, but
+volume and fades are ignored on iOS). Items already playing are routed when the new mode needs
+it; an item that is already routed stays routed. Omit the mode to follow `webAudio` again.
+
+```ts
+setChannelWebAudio(0, 'force'); // sound effects
+setChannelWebAudio(1, 'off'); // background music
+console.log(getChannelWebAudio(0)); // 'force'
+```
+
 All routing shares one `AudioContext`, created when first needed and closed by
 `destroyAllChannels()`. An iOS context interrupted by a phone call is resumed on the next user
 gesture.

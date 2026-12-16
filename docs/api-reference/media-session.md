@@ -11,37 +11,44 @@ connectMediaSession(options?: MediaSessionOptions): Unsubscribe
 ```
 
 Shows a channel's current item on the lock screen, in media notifications and in the browser's
-media hub, using the Media Session API, and makes their buttons control the channel. It returns a
-function that disconnects again. Where the API is not available it does nothing.
+media hub, using the Media Session API, and wires up their buttons. It returns a function that
+disconnects again. Where the API is not available it does nothing.
 
 ```ts
 const disconnect = connectMediaSession({ channel: 0, seekOffsetMs: 15000 });
 
-await queueAudio('/episodes/42.mp3', 0, {
+await queueAudio("/episodes/42.mp3", 0, {
   metadata: {
-    album: 'Season 2',
-    artist: 'My Podcast',
-    artwork: [{ sizes: '512x512', src: '/art/42.png', type: 'image/png' }],
-    title: 'Episode 42'
-  }
+    album: "Season 2",
+    artist: "My Podcast",
+    artwork: [{ sizes: "512x512", src: "/art/42.png", type: "image/png" }],
+    title: "Episode 42",
+  },
 });
 
 disconnect(); // when the player goes away
 ```
 
-| Option         | Default       | Description                                                   |
-| -------------- | ------------- | ------------------------------------------------------------- |
-| `channel`      | `0`           | Channel shown and controlled.                                 |
-| `queue`        | default queue | A queue made with `createAudioQueue()`.                       |
+| Option         | Default       | Description                                                      |
+| -------------- | ------------- | ---------------------------------------------------------------- |
+| `channel`      | `0`           | Channel shown, and the one seek, next, previous and stop act on. |
+| `queue`        | default queue | A queue made with `createAudioQueue()`.                          |
 | `seekOffsetMs` | `10000`       | Skip length for the back/forward buttons when the OS gives none. |
 
 ## What it does
 
 - **Metadata**: title, artist, album and artwork from the item's `metadata` (the file name is the
   fallback title).
-- **State**: playing or paused follows the channel; the position bar follows playback.
-- **Buttons**: play, pause, stop, next (skips to the next item), previous (back to the start),
-  seek backward/forward, and scrubbing.
-- When the queue runs out, the lock-screen entry is cleared.
+- **State**: "playing" while any channel plays, otherwise "paused"; the position bar follows the
+  channel.
+- **Play and pause act on every channel.** The operating system shows one set of controls for all
+  of a page's audio (on iOS, music on another channel would otherwise keep playing after pause).
+  Pause pauses every playing channel; play resumes the channels pause paused, and leaves paused
+  the ones your app paused. When the controls paused nothing, play resumes the connected channel.
+- **Stop** clears the connected channel's queue and pauses the other channels (play resumes
+  them).
+- **Next** skips to the next item, **previous** goes back to the start, and seek backward/forward
+  and scrubbing move within the item, all on the connected channel.
+- When the connected channel's queue runs out, its title and artwork are cleared.
 
 `connectMediaSession` is a separate function, so apps that do not use it do not ship it.

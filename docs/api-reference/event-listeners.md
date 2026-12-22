@@ -47,6 +47,9 @@ offAudioError(0);
 offAudioCue(0);
 ```
 
+`onAudioProgress` reports the position as playback moves, and also fires when the current item's
+volume, muting or speed changes (so a paused player's UI stays right).
+
 ## Payloads
 
 | Event      | Payload fields                                                                                  |

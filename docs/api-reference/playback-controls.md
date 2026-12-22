@@ -87,6 +87,12 @@ Near the end of each item the next one starts and fades in while the current one
 overlap is at most half of an item's length, and is not used for looping items or with repeat
 mode `'one'`. A short crossfade (about 50 ms) hides the small gap between tracks.
 
+iOS ignores element volume, so there the fading needs Web Audio. With `webAudio` `'auto'` (the
+default) or `'off'`, a sound that is not routed through Web Audio cannot fade out, so on iOS the
+next item starts when the current one ends instead (with `debug: true`, the log says so).
+`setChannelWebAudio(channel, 'force')` crossfades on iOS too, but a routed channel goes silent
+while the phone is locked (see [iOS and Web Audio](configuration#ios-and-web-audio)).
+
 ```ts
 setCrossfade(0, 4000);
 ```

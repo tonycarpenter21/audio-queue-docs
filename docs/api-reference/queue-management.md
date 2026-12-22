@@ -92,7 +92,8 @@ destroyAllChannels(): Promise<void>
 
 `destroyChannel` also forgets the channel's settings and listeners. `destroyAllChannels` resets
 everything: all channels and listeners, global volume, ducking, and the shared `AudioContext`.
-The queue stays usable afterwards.
+The queue stays usable afterwards. Lock-screen controls (`connectMediaSession`) and channel
+stores (`createChannelStore`) keep following the queue through both.
 
 All stop and destroy functions take effect immediately, even without `await`, so audio queued
 right after them is never affected.

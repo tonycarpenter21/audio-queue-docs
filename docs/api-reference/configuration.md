@@ -79,7 +79,8 @@ can create its own queue).
 ## iOS and Web Audio
 
 iOS ignores `HTMLAudioElement.volume`, so volume, fades, ducking and crossfades need the Web
-Audio API there.
+Audio API there. A crossfade on a channel that is not routed plays its items one after the other
+instead.
 
 | `webAudio`      | Behavior                                                                   |
 | --------------- | --------------------------------------------------------------------------- |

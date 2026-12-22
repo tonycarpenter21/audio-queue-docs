@@ -35,8 +35,9 @@ export function ProgressBar({ channel = 0 }: { channel?: number }) {
 ## Channel state as a store
 
 `createChannelStore` exposes a channel as a store that React's `useSyncExternalStore` reads
-directly: the component re-renders when the current item, its position, the pause state or the
-queue changes, and never otherwise. Create stores once, outside components.
+directly: the component re-renders when the current item, its position, volume or speed, the
+pause state or the queue changes, and never otherwise. Create stores once, outside components;
+they keep working through `destroyAllChannels()`.
 
 ```tsx
 import { useSyncExternalStore } from 'react';

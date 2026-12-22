@@ -75,7 +75,9 @@ setQueueConfig({ pauseWhenHidden: true });
 ```
 
 Playing channels pause when the tab is hidden or the phone is locked, and resume when the page is
-visible again. Channels you paused yourself stay paused.
+visible again. Channels you paused yourself stay paused: before the page was hidden, while it was
+hidden (your app, a sleep timer, or the lock-screen pause button), or with a pause that was still
+fading out when it was hidden.
 
 ## Pauses from the operating system
 

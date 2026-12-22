@@ -50,5 +50,7 @@ disconnect(); // when the player goes away
 - **Next** skips to the next item, **previous** goes back to the start, and seek backward/forward
   and scrubbing move within the item, all on the connected channel.
 - When the connected channel's queue runs out, its title and artwork are cleared.
+- It keeps following the queue through `destroyAllChannels()` and `destroyChannel()`; call the
+  returned function to disconnect.
 
 `connectMediaSession` is a separate function, so apps that do not use it do not ship it.

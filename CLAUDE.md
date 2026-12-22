@@ -15,3 +15,6 @@ npm run check                            # type-checks every ts example against 
 - `llms.txt` and `llms-full.txt` are generated at build (`scripts/build-llms.mjs`).
 - US English (cspell). Describe behavior, not history; no hard-coded counts.
 - Deploy: `GIT_USER=<github user> npm run deploy` (PowerShell: `$env:GIT_USER="<user>"; npm run deploy`).
+- `overrides` in package.json pin patched versions of build-tool packages that Docusaurus still
+  depends on in vulnerable versions. After upgrading Docusaurus, drop each override that its own
+  dependencies have caught up with, and check `npm audit`, the build and `npm start`.

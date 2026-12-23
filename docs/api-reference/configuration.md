@@ -23,7 +23,7 @@ console.log(getQueueConfig().prefetchCount);
 | `defaultMaxQueueSize` | unlimited | Items per channel, including the current one.                       |
 | `dropOldestWhenFull`  | `false`   | Drop the oldest waiting item instead of rejecting a new one.        |
 | `historySize`         | `20`      | Finished items kept per channel for `getHistory` (0 turns it off).  |
-| `loadTimeoutMs`       | `15000`   | Skip an item that has not started after this long (0 disables).     |
+| `loadTimeoutMs`       | `15000`   | Skip an item that has not started after this long (0 disables); a resume that has not started by then reports paused again. |
 | `logger`              | `console` | Where warnings and listener errors go; `null` silences the library. |
 | `maxChannels`         | `64`      | Number of channels.                                                 |
 | `pauseWhenHidden`     | `false`   | Pause while the page is hidden; resume when it is visible.          |

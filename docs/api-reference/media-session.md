@@ -49,7 +49,11 @@ disconnect(); // when the player goes away
   them).
 - **Next** skips to the next item, **previous** goes back to the start, and seek backward/forward
   and scrubbing move within the item, all on the connected channel.
-- When the connected channel's queue runs out, its title and artwork are cleared.
+- While the connected channel is empty, the item of a channel that is still playing is shown (its
+  title, artwork and position); when nothing has an item, the title and artwork are cleared.
+- **iOS limits:** with everything paused, iOS freezes the page within seconds once the screen
+  goes dark, so a play press on the lock screen reaches the page only when the phone is unlocked,
+  and the lock screen may switch to another app meanwhile. Every web page has this limit.
 - It keeps following the queue through `destroyAllChannels()` and `destroyChannel()`; call the
   returned function to disconnect.
 

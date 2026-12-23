@@ -23,8 +23,9 @@ await togglePauseChannel(0);
 ```
 
 `resumeChannel` resolves once the browser accepted or refused playback (at most `loadTimeoutMs`).
-If the browser refuses or drops the resume (iOS can, for a page in the background), the channel
-reports paused again, at the latest after `loadTimeoutMs`, so a later resume works.
+If iOS drops a resume made while the page is hidden, audioq plays it again once the page is
+visible. If the browser refuses it, or it still has not started after `loadTimeoutMs`, the channel
+reports paused again, so a later resume works.
 Items that finish or fail while a channel is paused leave the next item waiting, paused.
 
 ## Every channel

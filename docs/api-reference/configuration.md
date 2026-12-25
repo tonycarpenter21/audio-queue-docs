@@ -17,21 +17,28 @@ setQueueConfig({ defaultMaxQueueSize: 20, loadTimeoutMs: 10000, logger: null });
 console.log(getQueueConfig().prefetchCount);
 ```
 
-| Option                | Default   | Description                                                         |
-| --------------------- | --------- | ------------------------------------------------------------------- |
-| `debug`               | `false`   | Log every event (except progress) through `logger.debug`.           |
-| `defaultMaxQueueSize` | unlimited | Items per channel, including the current one.                       |
-| `dropOldestWhenFull`  | `false`   | Drop the oldest waiting item instead of rejecting a new one.        |
-| `historySize`         | `20`      | Finished items kept per channel for `getHistory` (0 turns it off).  |
-| `loadTimeoutMs`       | `15000`   | Skip an item that has not started after this long (0 disables); a resume that has not started by then reports paused again. |
-| `logger`              | `console` | Where warnings and listener errors go; `null` silences the library. |
-| `maxChannels`         | `64`      | Number of channels.                                                 |
-| `pauseWhenHidden`     | `false`   | Pause while the page is hidden; resume when it is visible.          |
-| `prefetchCount`       | `1`       | Waiting items preloaded ahead of the current one (not on iOS).      |
-| `showQueueWarnings`   | `true`    | Warn when a queue limit is reached.                                 |
-| `webAudio`            | `'auto'`  | When to use Web Audio: `'auto'`, `'force'` or `'off'`.              |
+| Option                | Default   | Description                                                                                                                         |
+| --------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `debug`               | `false`   | Log every event (except progress) through `logger.debug`.                                                                           |
+| `defaultMaxQueueSize` | unlimited | Items per channel, including the current one.                                                                                       |
+| `dropOldestWhenFull`  | `false`   | Drop the oldest waiting item instead of rejecting a new one.                                                                        |
+| `historySize`         | `20`      | Finished items kept per channel for `getHistory` (0 turns it off).                                                                  |
+| `loadTimeoutMs`       | `15000`   | Skip an item that has not started after this long (0 waits without a limit). A resume that has not started by then is paused again. |
+| `logger`              | `console` | Where warnings and listener errors go; `null` silences the library.                                                                 |
+| `maxChannels`         | `64`      | Number of channels.                                                                                                                 |
+| `pauseWhenHidden`     | `false`   | Pause while the page is hidden; resume when it is visible, or when the option is switched off.                                      |
+| `prefetchCount`       | `1`       | Waiting items preloaded ahead of the current one (not on iOS).                                                                      |
+| `showQueueWarnings`   | `true`    | Warn when a queue limit is reached.                                                                                                 |
+| `webAudio`            | `'auto'`  | When to use Web Audio: `'auto'`, `'force'` or `'off'`.                                                                              |
 
 Invalid values throw a `RangeError` (for example a negative `prefetchCount`).
+
+`loadTimeoutMs` covers two cases. An item that has never played and does not start in time fails
+with a `Timeout` error and the next item plays. A resume that does not start in time is not an
+error: the item stays, the channel reports paused again and `onAudioPause` fires, so it can be
+resumed. A resume made while the page is hidden is also played again once the page is visible,
+whatever `loadTimeoutMs` is, 0 included. See
+[A resume that does not start](pause-resume#a-resume-that-does-not-start).
 
 ## Debugging
 
@@ -41,13 +48,20 @@ setQueueConfig({ debug: true });
 
 Every event except progress is logged through `logger.debug` (`console.debug` by default) with its
 channel and payload, so you can see what happened to a sound: queued, blocked by autoplay,
-failed and why, started, paused, cue entered, completed with its reason.
+failed and why, started, paused, cue entered, completed with its reason. The log also has a line
+for each lock-screen button press, for each pause or play the browser or operating system made by
+itself, and for a resume that did not start.
 
 ```ts
 // audioq [channel 0] queuechange { channelNumber: 0, items: [...], totalItems: 1, ... }
 // audioq [channel 0] error { errorType: 'autoplay-blocked', fileName: 'click.mp3', ... }
 // audioq [channel 0] start { fileName: 'click.mp3', duration: 300, ... }
+// audioq [channel 0] media session: pause
+// audioq [channel 0] the browser or OS paused playback (not audioq)
 ```
+
+A `logger` of your own that throws does not interrupt playback: the error is passed to its `error`
+function and the operation that was being logged still completes.
 
 ## Independent queues
 

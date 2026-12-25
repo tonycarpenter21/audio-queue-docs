@@ -28,8 +28,10 @@ await queueAudio('/sfx/door.mp3', EFFECTS);
 await queueAudio('/voice/welcome.mp3', VOICE);
 ```
 
-Channels are created the first time you use them and cost nothing while idle. Invalid channel
-numbers (negative, fractional, `NaN`, or `maxChannels` and above) throw a `RangeError`.
+Channels are created the first time you use them and cost nothing while idle. Queueing on,
+subscribing to or changing a setting of an invalid channel number (negative, fractional, `NaN`, or
+`maxChannels` and above) throws a `RangeError`; functions that only read or control a channel
+treat it as an unused one.
 
 ## Choosing channels
 

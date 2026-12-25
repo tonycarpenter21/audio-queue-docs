@@ -65,9 +65,9 @@ offErrors();
 ## 5. Handle autoplay
 
 Browsers block audio until the user interacts with the page. AudioQ keeps blocked sounds queued
-and plays them on the first click, tap or key press, reporting one `AutoplayBlocked` error per
-item so you can show a hint. Nothing extra is needed, but you can start audio from your own
-button too:
+and plays them on the first click, tap or key press, reporting one `AutoplayBlocked` error for
+the blocked item so you can show a hint. Nothing extra is needed, but you can start audio from
+your own button too:
 
 ```ts
 const startButton = document.createElement('button');

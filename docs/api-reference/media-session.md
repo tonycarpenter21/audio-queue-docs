@@ -1,7 +1,7 @@
 ---
 sidebar_position: 11
 title: Lock Screen and Media Keys
-description: Show the current item on lock screens and control it from media keys
+description: Show the current item on lock screens and control the queue from media keys
 ---
 
 # Lock Screen and Media Keys
@@ -10,9 +10,10 @@ description: Show the current item on lock screens and control it from media key
 connectMediaSession(options?: MediaSessionOptions): Unsubscribe
 ```
 
-Shows a channel's current item on the lock screen, in media notifications and in the browser's
-media hub, using the Media Session API, and wires up their buttons. It returns a function that
-disconnects again. Where the API is not available it does nothing.
+Shows a queue's current item on the lock screen, in media notifications and in the browser's
+media hub, using the Media Session API, and wires up their play, pause, stop, next, previous and
+seek buttons. It returns a function that disconnects again. Where the API is not available it does
+nothing.
 
 ```ts
 const disconnect = connectMediaSession({ channel: 0, seekOffsetMs: 15000 });
@@ -29,32 +30,72 @@ await queueAudio("/episodes/42.mp3", 0, {
 disconnect(); // when the player goes away
 ```
 
-| Option         | Default       | Description                                                      |
-| -------------- | ------------- | ---------------------------------------------------------------- |
-| `channel`      | `0`           | Channel shown, and the one seek, next, previous and stop act on. |
-| `queue`        | default queue | A queue made with `createAudioQueue()`.                          |
-| `seekOffsetMs` | `10000`       | Skip length for the back/forward buttons when the OS gives none. |
+| Option         | Default       | Description                                                                                |
+| -------------- | ------------- | ------------------------------------------------------------------------------------------ |
+| `channel`      | `0`           | The connected channel: shown first, and the one seek, next, previous and stop act on.     |
+| `queue`        | default queue | A queue made with `createAudioQueue()`.                                                    |
+| `seekOffsetMs` | `10000`       | Skip length for the back/forward buttons when the OS gives none.                           |
 
-## What it does
+A `channel` the queue does not have (negative, fractional, or `maxChannels` and above) throws a
+`RangeError`. Where the Media Session API is not available nothing is checked, so the same code
+runs on a server.
 
-- **Metadata**: title, artist, album and artwork from the item's `metadata` (the file name is the
-  fallback title).
-- **State**: "playing" while any channel plays, otherwise "paused"; the position bar follows the
-  channel.
-- **Play and pause act on every channel.** The operating system shows one set of controls for all
-  of a page's audio (on iOS, music on another channel would otherwise keep playing after pause).
-  Pause pauses every playing channel; play resumes the channels pause paused, and leaves paused
-  the ones your app paused. When the controls paused nothing, play resumes the connected channel.
-- **Stop** clears the connected channel's queue and pauses the other channels (play resumes
-  them).
-- **Next** skips to the next item, **previous** goes back to the start, and seek backward/forward
-  and scrubbing move within the item, all on the connected channel.
-- While the connected channel is empty, the item of a channel that is still playing is shown (its
-  title, artwork and position); when nothing has an item, the title and artwork are cleared.
-- **iOS limits:** with everything paused, iOS freezes the page within seconds once the screen
-  goes dark, so a play press on the lock screen reaches the page only when the phone is unlocked,
-  and the lock screen may switch to another app meanwhile. Every web page has this limit.
-- It keeps following the queue through `destroyAllChannels()` and `destroyChannel()`; call the
-  returned function to disconnect.
+## What the buttons do
+
+The operating system shows one set of controls for all of a page's audio, so the controls act on
+the whole queue (on iOS, music on another channel would otherwise keep playing after pause).
+
+- **Pause** pauses every channel, including one that is waiting between two items or whose
+  resume has not started yet.
+- **Play** resumes the channels the controls paused, and the channels the browser or operating
+  system paused (a phone call, unplugged headphones) or whose resume never started. Channels your
+  app paused stay paused. When there is no such channel at all, play resumes the connected
+  channel, whoever paused it; that also starts an item there that is still waiting for a user
+  gesture.
+- **Stop** clears the connected channel's queue and pauses the other channels, as pause does
+  (play resumes them).
+- **Next** skips to the next item on the connected channel. With repeat mode `'all'` the skipped
+  item goes to the end of the queue.
+- **Previous** goes back to the start of the connected channel's item; for a
+  [segment](sprites-and-cues#segments), to the segment's own start.
+- **Seek backward, seek forward and scrubbing** move within the connected channel's item, and stay
+  inside a segment.
+
+## What is shown
+
+- **Title, artist, album and artwork** come from the item's `metadata`; the file name is the
+  fallback title. An item whose artwork address the browser rejects is shown without artwork.
+- **The item shown** is the connected channel's while that channel plays. Otherwise it is the
+  item of a channel that plays (the lowest-numbered one), otherwise the connected channel's paused
+  item, otherwise the item of a channel that play would resume.
+- **The position** is shown for an item with a known length. It is taken off for a live stream,
+  when no item is shown, and on disconnect.
+
+The state shown is one of three:
+
+| State       | When                                                                                    |
+| ----------- | --------------------------------------------------------------------------------------- |
+| `"playing"` | Any channel plays: it has an item and is not paused. That includes a channel that loads its next item, waits between two items or is resuming. |
+| `"paused"`  | An item is shown and nothing plays.                                                     |
+| `"none"`    | No item is shown: every channel is empty, or the connected channel is empty and your app paused the others itself. |
+
+## One connection per page
+
+A page has one media session, so one connection is live at a time. Connecting again, for another
+channel or another queue, replaces the earlier connection, and the earlier connection's disconnect
+function then does nothing. Disconnecting clears the title, the state and the position.
+
+The connection keeps following the queue through `destroyAllChannels()` and `destroyChannel()`;
+call the returned function to disconnect.
+
+## iOS limits
+
+With everything paused, iOS freezes the page within seconds once the screen goes dark, so a play
+press on the lock screen reaches the page only when the phone is unlocked, and the lock screen may
+switch to another app meanwhile. Every web page has this limit.
+
+iOS can also drop a play made as the page wakes. AudioQ plays such a resume again once the page is
+visible, and a channel whose resume never started is one the play button resumes (see
+[A resume that does not start](pause-resume#a-resume-that-does-not-start)).
 
 `connectMediaSession` is a separate function, so apps that do not use it do not ship it.

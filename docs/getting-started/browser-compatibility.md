@@ -26,7 +26,9 @@ this for you:
 
 - The blocked item stays queued and an `AutoplayBlocked` error is reported once.
 - Playback starts on the next click, tap or key press (the events that grant permission).
-- `unlockAudio()` does the same from your own handler.
+- `unlockAudio()` does the same from your own handler, and so does `resumeChannel`.
+- A resume the browser refuses for the same reason (one made by a timer, for example) reports
+  `AutoplayBlocked` and leaves the channel paused, so the next resume starts it.
 
 ## iOS and iPadOS
 
@@ -41,6 +43,10 @@ this for you:
   [Crossfade](../api-reference/playback-controls#crossfade).
 - **Interruptions:** phone calls, Siri and Control Center pause audio. AudioQ notices, reports the
   channel as paused, and fires `onAudioPause`; playing from the lock screen fires `onAudioResume`.
+- **Resuming in the background:** iOS can drop a `play()` made while the page is hidden (a
+  lock-screen press that reaches the page as it wakes). AudioQ plays such a resume again once the
+  page is visible, and a resume that has not started after `loadTimeoutMs` reports paused again.
+  See [A resume that does not start](../api-reference/pause-resume#a-resume-that-does-not-start).
 - **Capacitor and Ionic apps** (`capacitor://` pages) get Web Audio volume control too.
 
 ## Android

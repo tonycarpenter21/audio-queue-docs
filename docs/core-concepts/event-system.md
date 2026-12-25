@@ -21,16 +21,16 @@ offAudioComplete(0); // removes every complete listener on channel 0
 
 ## The events
 
-| Subscribe          | Fires when                                         | Payload                         |
-| ------------------ | -------------------------------------------------- | ------------------------------- |
-| `onAudioStart`     | an item starts playing (once per play-through)     | `AudioStartInfo`                |
-| `onAudioComplete`  | an item leaves the front (ended, stopped, error)   | `AudioCompleteInfo`             |
-| `onAudioProgress`  | the position changes (about 4 times per second)    | `AudioInfo`                     |
-| `onAudioPause`     | the channel pauses (you, a fade, or the OS)        | `(channelNumber, AudioInfo)`    |
-| `onAudioResume`    | the channel resumes (you, or the lock screen)      | `(channelNumber, AudioInfo)`    |
-| `onQueueChange`    | items are added, removed, reordered or advance     | `QueueSnapshot`                 |
-| `onAudioError`     | an item fails, times out, or autoplay is blocked   | `AudioErrorInfo`                |
-| `onAudioCue`       | playback enters or leaves a cue                    | `AudioCueInfo`                  |
+| Subscribe         | Fires when                                                               | Payload                      |
+| ----------------- | ------------------------------------------------------------------------ | ---------------------------- |
+| `onAudioStart`    | an item starts playing (once per play-through)                           | `AudioStartInfo`             |
+| `onAudioComplete` | an item leaves the front (ended, stopped, error)                         | `AudioCompleteInfo`          |
+| `onAudioProgress` | the position changes (about 4 times per second)                          | `AudioInfo`                  |
+| `onAudioPause`    | the channel pauses (you, a fade, the OS, or a resume that did not start) | `(channelNumber, AudioInfo)` |
+| `onAudioResume`   | a paused channel plays again (you, the lock screen, or a skip)           | `(channelNumber, AudioInfo)` |
+| `onQueueChange`   | items are added, removed, reordered or advance                           | `QueueSnapshot`              |
+| `onAudioError`    | an item fails, times out, or autoplay is blocked                         | `AudioErrorInfo`             |
+| `onAudioCue`      | playback enters or leaves a cue                                          | `AudioCueInfo`               |
 
 Every payload carries the item's `id`, `src`, `fileName` and your `metadata`, so you can match
 events to your own data.
@@ -70,3 +70,16 @@ offs.forEach((off) => off());
 When a phone call, unplugged headphones, Siri or the lock screen pauses audio, the channel reports
 as paused and `onAudioPause` fires. Pressing play on the lock screen fires `onAudioResume`. Your
 UI stays in sync without extra code.
+
+`onAudioPause` also fires when a resume does not start: the browser refused it, or nothing played
+within `loadTimeoutMs`. The channel then reports paused again, so a play button shows the right
+state and the next resume works (see
+[A resume that does not start](../api-reference/pause-resume#a-resume-that-does-not-start)).
+
+## Pause and resume are about the current item
+
+`onAudioResume` fires whenever a paused channel plays again: after a resume, after a play from the
+lock screen, and after a skip (`stopCurrentAudioInChannel`) or an `interrupt` on a paused channel,
+for the item that then plays. A paused channel that is stopped, or whose last item is skipped,
+has no item to resume: it fires `onAudioComplete` only. A UI that keeps a "paused" flag from these
+two events should also clear it on a complete event with `remainingInQueue: 0`.

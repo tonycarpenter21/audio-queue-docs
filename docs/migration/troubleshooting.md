@@ -62,6 +62,16 @@ and reports the channel as paused (`onAudioPause` fires). Use
 [`connectMediaSession`](../api-reference/media-session) so users can resume from the lock screen.
 If you want the opposite (stop sound in background tabs), set `pauseWhenHidden: true`.
 
+## A resume does nothing
+
+A resume cannot always start: the network is gone, the browser refuses a `play()` made without a
+tap (from a timer, for example), or iOS drops one made while the page is in the background.
+AudioQ plays a resume made while the page was hidden again once the page is visible. A resume the
+browser refused, or one that has not started after `loadTimeoutMs`, leaves the channel reporting
+paused (`onAudioPause` fires), so show the play button again and let the user resume. A refused
+resume also reports an `AutoplayBlocked` error. Turn on `debug: true` to see which it was. See
+[A resume that does not start](../api-reference/pause-resume#a-resume-that-does-not-start).
+
 ## My queue grows forever
 
 Set a limit, and drop the oldest waiting item instead of rejecting new ones if that suits you:

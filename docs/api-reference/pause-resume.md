@@ -22,11 +22,36 @@ await resumeChannel(0);
 await togglePauseChannel(0);
 ```
 
-`resumeChannel` resolves once the browser accepted or refused playback (at most `loadTimeoutMs`).
-If iOS drops a resume made while the page is hidden, audioq plays it again once the page is
-visible. If the browser refuses it, or it still has not started after `loadTimeoutMs`, the channel
-reports paused again, so a later resume works.
 Items that finish or fail while a channel is paused leave the next item waiting, paused.
+
+`resumeChannel` resolves once the browser has accepted or refused playback, or after
+`loadTimeoutMs` if it has not answered by then.
+
+## A resume that does not start
+
+A resume does not always start: the network may be gone, the browser may refuse a `play()` made
+without a user gesture, and iOS can drop a `play()` made while the page is in the background (a
+lock-screen press that reaches the page as it wakes). Every kind of resume, with or without a
+fade, is handled the same way:
+
+- **Paused again after `loadTimeoutMs`.** A resume that has not started playing after
+  `loadTimeoutMs` (15 seconds by default) is paused again: `isChannelPaused` is `true` and
+  `onAudioPause` fires, so the next resume works. The item keeps its place and its position, and
+  no error is reported. With `loadTimeoutMs: 0` the wait has no limit.
+- **Tried again when the page is visible.** A resume made while the page is hidden is played
+  again once the page is visible, unless it played or your app paused the channel in the
+  meantime. This does not depend on `loadTimeoutMs`: it also happens with `loadTimeoutMs: 0`, and
+  after the channel reported paused again (`onAudioResume` then fires a second time).
+- **Refused for lack of a user gesture.** A resume the browser refuses because nothing on the
+  page was tapped (one made by a timer, for example) reports an `AutoplayBlocked` error through
+  `onAudioError`, one for each refused resume, and leaves the channel paused. It does not start
+  on the next tap by itself; the next resume starts it.
+
+`resumeChannel` and `resumeWithFade` also try an item that has never played and is still
+[waiting for a user gesture](error-handling#autoplay), so a play button of your own (or the
+lock screen's) starts it.
+
+With `debug: true`, the log says which of these happened.
 
 ## Every channel
 
@@ -82,9 +107,12 @@ visible again. Channels you paused yourself stay paused: before the page was hid
 hidden (your app, a sleep timer, or the lock-screen pause button), or with a pause that was still
 fading out when it was hidden.
 
+Switching the option off resumes the channels it paused, also while the page is still hidden.
+
 ## Pauses from the operating system
 
 Phone calls, Siri, unplugged headphones, Control Center and media keys can pause audio without
 your code knowing. AudioQ watches for this: the channel reports as paused and `onAudioPause`
-fires; playing from the lock screen fires `onAudioResume`. To show the current item there, use
-[`connectMediaSession`](media-session).
+fires; playing from the lock screen fires `onAudioResume`. To show the current item there and
+handle its buttons, use [`connectMediaSession`](media-session): its play button resumes the
+channels the operating system paused, and leaves paused the ones your app paused.

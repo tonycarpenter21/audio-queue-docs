@@ -23,6 +23,7 @@
     "autoplay",
     "crossfade",
     "crossfades",
+    "domutils",
     "infima",
     "llms",
     "queuechange",

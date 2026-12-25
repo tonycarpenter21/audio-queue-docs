@@ -112,7 +112,8 @@ const exportedNames = (options) => {
     return (target.flags & ts.SymbolFlags.Value) !== 0;
   };
   const exported = checker.getExportsOfModule(moduleSymbol);
-  return { all: exported.map((symbol) => symbol.getName()), values: exported.filter(isValue).map((symbol) => symbol.getName()) };
+  const namesOf = (symbols) => symbols.map((symbol) => symbol.getName());
+  return { all: namesOf(exported), values: namesOf(exported.filter(isValue)) };
 };
 
 /**
@@ -147,7 +148,8 @@ const snippetModule = (block, names) => {
     ...(isTypeScript ? ['declare const button: HTMLButtonElement;'] : []),
     `export async function example()${isTypeScript ? ': Promise<void>' : ''} {`
   ];
-  return { headerLines: header.length, lines: [...header, ...block.code.filter((line) => !/^import\s/.test(line)), '}'] };
+  const body = block.code.filter((line) => !/^import\s/.test(line));
+  return { headerLines: header.length, lines: [...header, ...body, '}'] };
 };
 
 /** The lines an example is compiled as, and how many of them come before its own first line. */

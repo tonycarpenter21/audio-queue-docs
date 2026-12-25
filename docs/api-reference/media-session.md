@@ -37,8 +37,8 @@ disconnect(); // when the player goes away
 | `seekOffsetMs` | `10000`       | Skip length for the back/forward buttons when the OS gives none.                           |
 
 A `channel` the queue does not have (negative, fractional, or `maxChannels` and above) throws a
-`RangeError`. Where the Media Session API is not available nothing is checked, so the same code
-runs on a server.
+`RangeError` where the browser has the Media Session API. Elsewhere connecting does nothing and
+nothing is checked, so the same code runs on a server.
 
 ## What the buttons do
 
@@ -70,15 +70,15 @@ the whole queue (on iOS, music on another channel would otherwise keep playing a
   item, otherwise the item of a channel that play would resume.
 - **The position** is shown for an item with a known length. It is taken off for a live stream,
   when no item is shown, and on disconnect.
-- The controls are brought up to date when you connect and whenever an item starts, pauses,
-  resumes, reports progress or completes. A first item therefore appears when it starts playing,
-  not while it is still loading or waiting for a user gesture.
+- The controls are brought up to date when you connect and whenever a queue changes or an item
+  starts, pauses, resumes, reports progress or completes. A first item is therefore shown as soon
+  as it is queued, also while it is still loading or waiting for a user gesture.
 
 The state shown is one of three:
 
 | State       | When                                                                                    |
 | ----------- | --------------------------------------------------------------------------------------- |
-| `"playing"` | Any channel plays: it has an item and is not paused. That includes a channel that loads its next item, waits between two items or is resuming. |
+| `"playing"` | Any channel plays: it has an item and is not paused. That includes a channel that is loading, waiting for a user gesture, waiting between two items or resuming. |
 | `"paused"`  | An item is shown and nothing plays.                                                     |
 | `"none"`    | No item is shown: every channel is empty, or the connected channel is empty and your app paused the others itself. |
 

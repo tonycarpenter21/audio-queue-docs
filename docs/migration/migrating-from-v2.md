@@ -23,7 +23,7 @@ resolved immediately for later items. It now always resolves right away, with a 
 // 2.x: await queueAudio('/a.mp3'); // waited for playback to start
 const item = await queueAudio('/a.mp3');
 await item.started; // wait for playback to start (true), or for the item to leave the queue (false)
-await item.finished; // 'ended' | 'stopped' | 'error' | 'removed'
+await item.finished; // 'ended' | 'stopped' | 'error' | 'removed' | 'skipped'
 ```
 
 **Per-item `volume` no longer changes the channel volume.** `queueAudio(url, 0, { volume: 0.5 })`

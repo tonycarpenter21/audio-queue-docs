@@ -2,7 +2,10 @@
   // Used by `npm run typecheck` (Docusaurus itself compiles with Babel).
   "extends": "@docusaurus/tsconfig",
   "compilerOptions": {
-    "baseUrl": ".",
+    // The Docusaurus preset sets "baseUrl", which TypeScript has deprecated: unset it here and
+    // give the "@site" path relative to this file instead.
+    "baseUrl": null,
+    "paths": { "@site/*": ["./*"] },
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,

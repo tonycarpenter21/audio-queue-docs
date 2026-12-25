@@ -1,6 +1,24 @@
+import {execFileSync} from 'node:child_process';
+import {join} from 'node:path';
 import {themes as prismThemes} from 'prism-react-renderer';
-import type {Config} from '@docusaurus/types';
+import type {Config, LoadContext, Plugin} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
+
+/**
+ * Writes llms.txt and llms-full.txt into static/ whenever the site is built, deployed or served,
+ * and fails a build whose output lacks them or leaves a page out, so the footer's llms.txt link
+ * cannot be published broken.
+ */
+const llmsFiles = (context: LoadContext): Plugin => {
+  const run = (script: string, ...args: string[]): void => {
+    execFileSync(process.execPath, [join(context.siteDir, 'scripts', script), ...args], {stdio: 'inherit'});
+  };
+  return {
+    name: 'llms-files',
+    loadContent: async () => run('build-llms.mjs'),
+    postBuild: async ({outDir}) => run('check-llms.mjs', outDir)
+  };
+};
 
 const config: Config = {
   title: 'AudioQ',
@@ -17,13 +35,16 @@ const config: Config = {
   trailingSlash: false,
 
   onBrokenLinks: 'throw',
-  onBrokenMarkdownLinks: 'warn',
   onBrokenAnchors: 'throw',
 
   markdown: {
+    hooks: {
+      onBrokenMarkdownLinks: 'warn'
+    },
     mermaid: true
   },
   themes: ['@docusaurus/theme-mermaid'],
+  plugins: [llmsFiles],
 
   i18n: {
     defaultLocale: 'en',

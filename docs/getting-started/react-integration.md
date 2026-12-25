@@ -142,15 +142,24 @@ A channel store is a Svelte store as is:
 <p>{$music.current?.fileName ?? 'Nothing playing'}</p>
 ```
 
-Vue and Solid take two lines:
+Vue and Solid take two lines. In Vue:
 
 ```js
-// Vue
+import { onScopeDispose, shallowRef } from 'vue';
+import { createChannelStore } from 'audioq';
+
 const music = createChannelStore(0);
 const state = shallowRef(music.getSnapshot());
 onScopeDispose(music.subscribe((next) => (state.value = next)));
+```
 
-// Solid
+In Solid:
+
+```js
+import { createSignal, onCleanup } from 'solid-js';
+import { createChannelStore } from 'audioq';
+
+const music = createChannelStore(0);
 const [state, setState] = createSignal(music.getSnapshot());
 onCleanup(music.subscribe(setState));
 ```

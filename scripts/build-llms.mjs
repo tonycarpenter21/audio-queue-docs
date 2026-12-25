@@ -1,41 +1,38 @@
 /**
  * Writes static/llms.txt and static/llms-full.txt (https://llmstxt.org) from the docs, so AI
- * assistants and coding agents can read AudioQ's documentation as plain text. Runs before every
- * build, so the files always match the pages.
+ * assistants and coding agents can read AudioQ's documentation as plain text. The site's
+ * "llms-files" plugin (docusaurus.config.ts) runs this for every build, deploy and dev server, so
+ * the files always match the pages.
  *   llms.txt       a summary with a link and description for every page, in sidebar order
  *   llms-full.txt  every page's Markdown in one file
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { existsSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { SITE, docsDir, readText, root, sidebarSource } from './docs-files.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SITE = 'https://tonycarpenter21.github.io/audio-queue-docs';
-
-// Page ids in sidebar order (sidebars.ts lists them as quoted strings).
-const sidebar = readFileSync(join(root, 'sidebars.ts'), 'utf8')
-  .replace(/\/\*[\s\S]*?\*\//g, '')
-  .split('\n')
-  .filter((line) => !/^\s*\/\//.test(line))
-  .join('\n');
-// Other quoted words ('category') are not pages: keep the ones that have a file.
-const ids = [...sidebar.matchAll(/'([a-z0-9-]+(?:\/[a-z0-9-]+)*)'/g)]
+// Page ids in sidebar order (sidebars.ts lists them as quoted strings). Other quoted words
+// ('category') are not pages: keep the ones that have a file.
+const ids = [...sidebarSource().matchAll(/'([a-z0-9-]+(?:\/[a-z0-9-]+)*)'/g)]
   .map((match) => match[1])
-  .filter((id, index, all) => all.indexOf(id) === index && existsSync(join(root, 'docs', `${id}.md`)));
+  .filter((id, index, all) => all.indexOf(id) === index && existsSync(join(docsDir, `${id}.md`)));
 
 const pages = ids.map((id) => {
-  const text = readFileSync(join(root, 'docs', `${id}.md`), 'utf8');
+  const text = readText(join(docsDir, `${id}.md`));
   const frontMatter = text.match(/^---\n([\s\S]*?)\n---\n/);
-  const field = (name) => frontMatter?.[1].match(new RegExp(`^${name}:\\s*(.+)$`, 'm'))?.[1].trim();
+  const field = (name) => {
+    const value = frontMatter?.[1].match(new RegExp(`^${name}:\\s*(.+)$`, 'm'))?.[1].trim();
+    if (!value) throw new Error(`docs/${id}.md needs "${name}:" in its front matter (llms.txt lists it)`);
+    return value;
+  };
   return {
     // Badge rows and other HTML blocks are noise for a language model.
     body: text
       .slice(frontMatter?.[0].length ?? 0)
       .replace(/^<div[\s\S]*?^<\/div>\n?/gm, '')
       .trim(),
-    description: field('description') ?? '',
-    title: field('title') ?? id,
-    url: `${SITE}/${id === 'intro' ? '' : id}`
+    description: field('description'),
+    title: field('title'),
+    url: `${SITE}/${id}`
   };
 });
 

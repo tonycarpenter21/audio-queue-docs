@@ -30,10 +30,15 @@ this for you:
 
 ## iOS and iPadOS
 
-- **Volume:** iOS ignores `HTMLAudioElement.volume`. AudioQ routes same-origin audio through the
-  Web Audio API on iOS so volume, fades, ducking and crossfades work. Cross-origin files need
-  `crossOrigin: 'anonymous'` and CORS headers for this; without them they play at full volume
-  (never silently). See [iOS and Web Audio](../api-reference/configuration#ios-and-web-audio).
+- **Volume:** iOS ignores `HTMLAudioElement.volume`. On iOS AudioQ routes a sound through the
+  Web Audio API while its volume is between 0 and 1, so volume, fades and ducking work.
+  Cross-origin files need `crossOrigin: 'anonymous'` and CORS headers for this; without them they
+  play at full volume (never silently). See
+  [iOS and Web Audio](../api-reference/configuration#ios-and-web-audio).
+- **Crossfades:** a sound at full volume is not routed, so by default the next item starts when
+  the current one ends. A crossfade on iOS needs `setChannelWebAudio(channel, 'force')`, and a
+  routed channel goes silent while the phone is locked. See
+  [Crossfade](../api-reference/playback-controls#crossfade).
 - **Interruptions:** phone calls, Siri and Control Center pause audio. AudioQ notices, reports the
   channel as paused, and fires `onAudioPause`; playing from the lock screen fires `onAudioResume`.
 - **Capacitor and Ionic apps** (`capacitor://` pages) get Web Audio volume control too.

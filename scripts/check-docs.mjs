@@ -1,26 +1,44 @@
 /**
  * Checks the docs:
- *   1. every ```ts example type-checks against audioq's real types (```ts signature blocks, which
- *      show a function's shape, and blocks after <!-- skip-check --> are skipped);
+ *   1. every ts, tsx, js, jsx and svelte example type-checks against audioq's real types
+ *      (```ts signature blocks, which show a function's shape, and blocks after
+ *      <!-- skip-check --> are skipped);
  *   2. every page in docs/ is listed in sidebars.ts.
+ *
+ * An example with a top-level `export` is a whole module and is compiled as written, imports
+ * included. Any other example is a snippet: it is compiled inside a function, with every audioq
+ * export (and React's hooks, in tsx and jsx) in scope. Of a Svelte example, the script and each
+ * {expression} of the markup are compiled, with $store read the way Svelte reads a store.
  *
  * audioq's types come from node_modules/audioq, or from a local checkout:
  *   AUDIOQ_DIR=../audioq npm run check      (run `npm run build` there first)
  */
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { docsDir, markdownFiles, pageId, readText, root, sidebarSource } from './docs-files.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const docsDir = join(root, 'docs');
+/** The file extension each fence language is compiled as. */
+const EXTENSIONS = { javascript: 'js', js: 'js', jsx: 'jsx', svelte: 'js', ts: 'ts', tsx: 'tsx', typescript: 'ts' };
+const REACT_HOOKS = ['useCallback', 'useEffect', 'useMemo', 'useRef', 'useState', 'useSyncExternalStore'];
 
-const markdownFiles = (dir) =>
-  readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return markdownFiles(path);
-    return /\.mdx?$/.test(name) ? [path] : [];
-  });
+/**
+ * Declarations for what the examples use from outside audioq and React: the Vue and Solid
+ * functions (those packages are not installed here, so these give only the shapes the examples
+ * rely on) and the value Svelte reads from a store.
+ */
+const STAND_INS = `
+declare module 'vue' {
+  export function shallowRef<T>(value: T): { value: T };
+  export function onScopeDispose(stop: () => void): void;
+}
+declare module 'solid-js' {
+  export function createSignal<T>(value: T): [get: () => T, set: (next: T) => void];
+  export function onCleanup(stop: () => void): void;
+}
+/** What a Svelte component reads as $store: the value the store passes to its subscribers. */
+declare function svelteStoreValue<T>(store: { subscribe(run: (value: T) => void): () => void }): T;
+`;
 
 /** Where audioq's type declarations are. */
 const audioqTypes = () => {
@@ -38,25 +56,28 @@ const audioqTypes = () => {
   return found;
 };
 
-/** ```ts blocks with the line they start on. */
+/** The examples of a page, each with its fence language and the line its code starts on. */
 const codeBlocks = (text) => {
   const lines = text.split('\n');
   const blocks = [];
   for (let i = 0; i < lines.length; i++) {
-    const open = lines[i].match(/^```(ts|typescript)(\s.*)?$/);
-    if (!open) continue;
+    const open = lines[i].match(/^```(\w+)(\s.*)?$/);
+    if (!open || !(open[1] in EXTENSIONS)) continue;
     const skip = /<!--\s*skip-check\s*-->/.test(lines[i - 1] ?? '') || /<!--\s*skip-check\s*-->/.test(lines[i - 2] ?? '');
     const isSignature = /\bsignature\b/.test(open[2] ?? '');
     const start = i + 1;
     let end = start;
     while (end < lines.length && !lines[end].startsWith('```')) end++;
-    if (!skip && !isSignature) blocks.push({ code: lines.slice(start, end), line: start + 1 });
+    if (!skip && !isSignature) blocks.push({ code: lines.slice(start, end), language: open[1], line: start + 1 });
     i = end;
   }
   return blocks;
 };
 
 const compilerOptions = (typesPath) => ({
+  allowJs: true,
+  checkJs: true,
+  jsx: ts.JsxEmit.ReactJSX,
   lib: ['lib.es2020.d.ts', 'lib.dom.d.ts'],
   module: ts.ModuleKind.ESNext,
   moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -79,38 +100,74 @@ const compile = (files, options) => {
   return ts.createProgram([...files.keys()], options, host);
 };
 
-/** Every name audioq exports (values and types), so examples can use them without imports. */
+/** The names audioq exports, so snippets can use them without imports. JavaScript cannot import types. */
 const exportedNames = (options) => {
   const probe = join(root, '.check', 'probe.ts');
   const program = compile(new Map([[probe, "import * as audioq from 'audioq';\nexport { audioq };"]]), options);
   const checker = program.getTypeChecker();
   const declaration = program.getSourceFile(probe).statements[0].importClause.namedBindings;
   const moduleSymbol = checker.getAliasedSymbol(checker.getSymbolAtLocation(declaration.name));
-  return checker.getExportsOfModule(moduleSymbol).map((symbol) => symbol.getName());
+  const isValue = (symbol) => {
+    const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+    return (target.flags & ts.SymbolFlags.Value) !== 0;
+  };
+  const exported = checker.getExportsOfModule(moduleSymbol);
+  return { all: exported.map((symbol) => symbol.getName()), values: exported.filter(isValue).map((symbol) => symbol.getName()) };
+};
+
+/**
+ * A Svelte example as a module with the same line numbers: the script as written, then each
+ * {expression} of the markup as a statement. A $name is the value of the store `name`.
+ */
+const svelteModule = (code) => {
+  const scriptEnd = code.findIndex((line) => /^\s*<\/script>/.test(line));
+  const stores = [...new Set(code.join('\n').match(/\$[A-Za-z_]\w*/g) ?? [])];
+  return code.map((line, index) => {
+    if (index < scriptEnd) return /^\s*<script[\s>]/.test(line) ? '' : line;
+    if (index === scriptEnd) return stores.map((store) => `const ${store} = svelteStoreValue(${store.slice(1)});`).join(' ');
+    return [...line.matchAll(/\{([^#:/@{}][^{}]*)\}/g)].map((match) => `void (${match[1]});`).join(' ');
+  });
+};
+
+/** A snippet inside a function, after imports of what it may use without importing it. */
+const snippetModule = (block, names) => {
+  const isTypeScript = EXTENSIONS[block.language].startsWith('ts');
+  const usesReact = EXTENSIONS[block.language].endsWith('x');
+  const imports = block.code.filter((line) => /^import\s/.test(line) && !/from 'audioq'/.test(line));
+  // Names the example imports itself (from 'audioq/queue', say) are left out of the shared imports.
+  const ownImports = new Set(
+    imports.flatMap((line) => (/\{([^}]*)\}/.exec(line)?.[1] ?? '').split(',')).map((name) => name.trim())
+  );
+  const shared = (list, source) =>
+    `import { ${list.filter((name) => !ownImports.has(name)).join(', ')} } from '${source}';`;
+  const header = [
+    shared(isTypeScript ? names.all : names.values, 'audioq'),
+    ...(usesReact ? [shared(REACT_HOOKS, 'react')] : []),
+    ...imports,
+    ...(isTypeScript ? ['declare const button: HTMLButtonElement;'] : []),
+    `export async function example()${isTypeScript ? ': Promise<void>' : ''} {`
+  ];
+  return { headerLines: header.length, lines: [...header, ...block.code.filter((line) => !/^import\s/.test(line)), '}'] };
+};
+
+/** The lines an example is compiled as, and how many of them come before its own first line. */
+const exampleModule = (block, names) => {
+  if (block.language === 'svelte') return { headerLines: 0, lines: svelteModule(block.code) };
+  if (block.code.some((line) => /^export\s/.test(line))) return { headerLines: 0, lines: block.code };
+  return snippetModule(block, names);
 };
 
 const checkExamples = () => {
   const options = compilerOptions(audioqTypes());
   const names = exportedNames(options);
-  const files = new Map();
+  const files = new Map([[join(root, '.check', 'stand-ins.d.ts'), STAND_INS]]);
   const origins = new Map();
   for (const page of markdownFiles(docsDir)) {
-    codeBlocks(readFileSync(page, 'utf8')).forEach((block, index) => {
-      const imports = block.code.filter((line) => /^import\s/.test(line) && !/from 'audioq'/.test(line));
-      const body = block.code.filter((line) => !/^import\s/.test(line));
-      // Names the example imports itself (from 'audioq/queue', say) are left out of 'audioq'.
-      const ownImports = new Set(
-        imports.flatMap((line) => (/\{([^}]*)\}/.exec(line)?.[1] ?? '').split(',')).map((n) => n.trim())
-      );
-      const header = [
-        `import { ${names.filter((name) => !ownImports.has(name)).join(', ')} } from 'audioq';`,
-        ...imports,
-        'declare const button: HTMLButtonElement;',
-        'export async function example(): Promise<void> {'
-      ];
-      const name = join(root, '.check', `${relative(docsDir, page)}-${index}.ts`);
-      files.set(name, [...header, ...body, '}'].join('\n'));
-      origins.set(name, { headerLines: header.length, line: block.line, page: relative(root, page) });
+    codeBlocks(readText(page)).forEach((block, index) => {
+      const { headerLines, lines } = exampleModule(block, names);
+      const name = join(root, '.check', `${relative(docsDir, page)}-${index}.${EXTENSIONS[block.language]}`);
+      files.set(name, lines.join('\n'));
+      origins.set(name, { headerLines, line: block.line, page: relative(root, page) });
     });
   }
   const program = compile(files, options);
@@ -123,20 +180,15 @@ const checkExamples = () => {
       );
     }
   }
-  return { count: files.size, problems };
+  return { count: origins.size, problems };
 };
 
 const checkSidebar = () => {
-  const sidebar = readFileSync(join(root, 'sidebars.ts'), 'utf8')
-    .split('\n')
-    .filter((line) => !/^\s*\/\//.test(line))
-    .join('\n');
+  const sidebar = sidebarSource();
   const problems = [];
   for (const page of markdownFiles(docsDir)) {
-    const text = readFileSync(page, 'utf8');
-    const id = text.match(/^---[\s\S]*?\nid:\s*(\S+)[\s\S]*?\n---/)?.[1];
-    const docId = relative(docsDir, page).replace(/\.mdx?$/, '').split('\\').join('/');
-    const fullId = id ? docId.replace(/[^/]+$/, id) : docId;
+    const id = readText(page).match(/^---[\s\S]*?\nid:\s*(\S+)[\s\S]*?\n---/)?.[1];
+    const fullId = id ? pageId(page).replace(/[^/]+$/, id) : pageId(page);
     if (!sidebar.includes(`'${fullId}'`)) problems.push(`docs/${relative(docsDir, page)} is not listed in sidebars.ts`);
   }
   return problems;

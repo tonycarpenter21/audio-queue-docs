@@ -21,7 +21,7 @@ description: Queue audio files on independent channels in the browser. Zero depe
 AudioQ plays audio files in order on independent **channels**: sound effects, music and voice can
 run at the same time without interrupting each other, while each channel keeps its own queue,
 volume, pause state and events. It has zero dependencies, ships its own TypeScript types, and is
-about 11 KB minified and gzipped with every feature.
+about 15 KB minified and gzipped with every feature (about 9 KB for `queueAudio` alone).
 
 ```bash
 npm install audioq
@@ -49,8 +49,8 @@ onAudioComplete(1, (info) => console.log(`${info.fileName} finished (${info.reas
 
 - **Independent channels** (0-63), each with its own queue, volume, pause state and events.
 - **Reliable by design**: one error report per failure, autoplay blocking keeps the queue and
-  resumes on the next tap, a load timeout so nothing hangs, and OS pauses (calls, headphones,
-  lock screen) keep the state in sync.
+  starts it on the next tap, a load timeout so nothing hangs, a resume that does not start reports
+  paused again, and OS pauses (calls, headphones, lock screen) keep the state in sync.
 - **Volume that composes**: channel × item × global × ducking × fade, never overwriting each other.
 - **Fades, ducking and crossfades**, all timer-based so they finish in background tabs.
 - **Sprites, cues and captions**, timed precisely rather than at the browser's 4-per-second updates.

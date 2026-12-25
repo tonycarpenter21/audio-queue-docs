@@ -108,4 +108,5 @@ loaded. Nothing changes for you unless you relied on every file downloading imme
 - Segments and sprites (`endAt`, `defineSprite`), and timed cues for captions and lip-sync
   (`cues`, `onAudioCue`, `parseWebVtt`).
 - Importing the package has no side effects (safe for SSR), and the package ships both ES modules
-  and CommonJS.
+  and CommonJS with one set of type declarations. It is ES2020 code: webpack 4 needs Babel for it
+  (see [Build tools and TypeScript](../getting-started/installation#build-tools-and-typescript)).

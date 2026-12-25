@@ -19,6 +19,9 @@ AudioQ supports browsers from 2020 onwards (it is compiled to ES2020):
 Node.js can import AudioQ (for server-side rendering) but cannot play audio; `queueAudio` explains
 this with an error if called on the server.
 
+The package itself is ES2020 code. A build tool that cannot parse it (webpack 4) has to pass it
+through Babel; see [Build tools and TypeScript](installation#build-tools-and-typescript).
+
 ## Autoplay rules
 
 Every modern browser blocks audio until the user has interacted with the page. AudioQ handles

@@ -41,7 +41,9 @@ fade, is handled the same way:
 - **Tried again when the page is visible.** A resume made while the page is hidden is played
   again once the page is visible, unless it played or your app paused the channel in the
   meantime. This does not depend on `loadTimeoutMs`: it also happens with `loadTimeoutMs: 0`, and
-  after the channel reported paused again (`onAudioResume` then fires a second time).
+  after the channel reported paused again (`onAudioResume` then fires a second time). An item
+  that had not played yet is kept, paused, instead of failing with `Timeout` while the page stays
+  hidden.
 - **Refused for lack of a user gesture.** A resume the browser refuses because nothing on the
   page was tapped (one made by a timer, for example) reports an `AutoplayBlocked` error through
   `onAudioError`, one for each refused resume, and leaves the channel paused. It does not start

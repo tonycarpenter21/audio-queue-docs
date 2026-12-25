@@ -106,7 +106,8 @@ In `'auto'` mode, audio at full volume stays native on iOS on purpose. iOS has l
 with audio routed through Web Audio: it stops when the phone locks (the lock-screen controls
 appear but play is silent). Resuming a paused element is unreliable on iOS too: it skips about
 half a second, or replays buffered audio when routed, so on iOS AudioQ resumes by reloading the
-element and seeking back to the paused position.
+element and seeking back to the paused position. The reported position and duration stay what
+they were while it reloads.
 So a podcast or music player that leaves volume alone keeps lock-screen and background playback,
 while a game that sets volumes gets them. Muting uses the element's `muted` flag, which iOS
 honors, so it needs no routing. Panning and `getChannelAnalyzer` route on every platform.

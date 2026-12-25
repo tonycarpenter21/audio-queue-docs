@@ -20,7 +20,8 @@ install.
 ## Importing
 
 The package ships both ES modules and CommonJS, and bundlers pick the right one automatically.
-It is marked side-effect free, so bundlers drop the parts you do not import.
+It is marked side-effect free, so bundlers drop the parts you do not import: with every feature
+AudioQ is about 15 KB minified and gzipped, and about 9 KB for `queueAudio` alone.
 
 ```ts
 import { queueAudio, FadeType } from 'audioq';
@@ -34,6 +35,23 @@ import { createAudioQueue } from 'audioq/queue'; // independent queues, used que
 
 Importing AudioQ never touches browser APIs, so it is safe in server-side rendering (Next.js,
 Nuxt, SvelteKit, Remix). Audio is only created when you call `queueAudio` in the browser.
+
+## Build tools and TypeScript
+
+The package is ES2020 code with an `exports` map.
+
+- **webpack 5, Vite and esbuild** need no setup. The side-effect flag is also in the folder of
+  each build, which is where esbuild looks for it, so esbuild drops unused functions too.
+- **Tools that ignore `exports`** (Jest 27, webpack 4, TypeScript's `node10` module resolution)
+  still resolve `audioq/queue`.
+- **webpack 4** cannot parse ES2020 syntax: pass `node_modules/audioq` through Babel
+  (`babel-loader`) like your own code.
+- **TypeScript**: `import` and `require` get the same set of declarations, so the types are right
+  under `node16`, `nodenext` and `bundler` resolution, and a queue created in an ES module is
+  accepted by CommonJS code that is typed against AudioQ.
+- **Both builds on one page** (your code imports AudioQ while a CommonJS dependency requires it)
+  share one default queue and one set of preloaded files. Where the global object cannot take new
+  properties (a hardened JavaScript realm) AudioQ still works, and each build keeps its own.
 
 ## Where to put audio files
 

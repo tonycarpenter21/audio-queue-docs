@@ -74,6 +74,10 @@ onAudioProgress(0, (info) => localStorage.setItem('ep42', String(info.currentTim
 disconnect();
 ```
 
+`startAt` is only where playback begins, so the listener can still skip back before it. How much
+was listened to is in the complete event and the history as `playedMs`: the audio heard, not the
+position reached.
+
 ## Music players and playlists
 
 ```ts
@@ -84,6 +88,9 @@ await queueAudio('/music/b.mp3', 0, { metadata: { artist: 'X', title: 'B' } });
 await shuffleQueue(0);
 console.log(getHistory(0).map((entry) => entry.fileName));
 ```
+
+With repeat mode `'all'` a track the listener skips (your next button, or the lock screen's) goes
+to the end of the queue like one that ended, so the playlist keeps its tracks.
 
 ## Sleep timer and scheduled sounds
 

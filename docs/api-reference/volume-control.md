@@ -103,8 +103,8 @@ setChannelPan(1, 0.8); // moves while playing
 
 Panning routes the channel through the Web Audio API, so it works for same-origin audio,
 [preloaded](preloading) files, and CORS audio queued with `crossOrigin: 'anonymous'`. Other
-audio plays centered and a warning is logged. It is ignored when `webAudio` is `'off'` and in
-browsers without `StereoPannerNode` (Safari before 14.1).
+audio plays centered and a warning is logged, once per item. It is ignored when `webAudio` is
+`'off'` and in browsers without `StereoPannerNode` (Safari before 14.1).
 
 ## Visualizers and level meters
 

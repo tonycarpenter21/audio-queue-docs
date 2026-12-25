@@ -33,7 +33,7 @@ const FeatureList: FeatureItem[] = [
   {
     description: (
       <>
-        Zero dependencies, about 11 KB gzipped, tree-shakable and safe to import on the server.
+        Zero dependencies, about 15 KB gzipped, tree-shakable and safe to import on the server.
         Handles autoplay blocking, iOS volume and interruptions for you.
       </>
     ),

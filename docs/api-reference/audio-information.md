@@ -16,21 +16,26 @@ getQueueSnapshot(channelNumber?: number): QueueSnapshot | null
 
 The state of a channel's current item (also the payload of progress, pause and resume events).
 
-| Field              | Type                         | Description                                               |
-| ------------------ | ---------------------------- | --------------------------------------------------------- |
-| `id`               | `number`                     | Item id (matches the handle and every event).             |
-| `src`, `fileName`  | `string`                     | Source URL and readable name (plain text).                |
-| `metadata`         | `AudioMetadata \| undefined` | What you passed when queueing.                            |
-| `currentTime`      | `number`                     | Position in ms.                                           |
-| `duration`         | `number`                     | Length in ms (0 while unknown, and for live streams).     |
-| `progress`         | `number`                     | 0 to 1.                                                   |
-| `isPlaying`        | `boolean`                    | Audio is coming out.                                      |
-| `isPaused`         | `boolean`                    | The channel or element is paused.                         |
-| `isLoading`        | `boolean`                    | Not enough data to play yet.                              |
-| `isLooping`        | `boolean`                    | The item loops.                                           |
-| `playbackRate`     | `number`                     | Effective speed (item × channel).                         |
-| `volume`           | `number`                     | Effective output volume after every factor.               |
-| `remainingInQueue` | `number`                     | Items waiting after this one.                             |
+| Field              | Type                         | Description                                                                           |
+| ------------------ | ---------------------------- | ------------------------------------------------------------------------------------- |
+| `id`               | `number`                     | Item id (matches the handle and every event).                                         |
+| `src`, `fileName`  | `string`                     | Source URL and readable name (plain text).                                            |
+| `metadata`         | `AudioMetadata \| undefined` | What you passed when queueing.                                                        |
+| `currentTime`      | `number`                     | Position in the file in ms.                                                           |
+| `duration`         | `number`                     | Length of the file in ms (0 while unknown, and for live streams).                     |
+| `progress`         | `number`                     | 0 to 1 through what the item plays: the file, or the segment of an item with `endAt`. |
+| `isPlaying`        | `boolean`                    | Audio is coming out.                                                                  |
+| `isPaused`         | `boolean`                    | The channel or element is paused.                                                     |
+| `isLoading`        | `boolean`                    | Not enough data to play yet.                                                          |
+| `isLooping`        | `boolean`                    | The item loops.                                                                       |
+| `playbackRate`     | `number`                     | Effective speed (item × channel).                                                     |
+| `volume`           | `number`                     | Effective output volume after every factor.                                           |
+| `remainingInQueue` | `number`                     | Items waiting after this one.                                                         |
+
+`currentTime` and `duration` are on the file's timeline, the one `startAt`, `endAt`, cue times and
+`seekTo` use, also for an item that plays a [segment](sprites-and-cues#segments) of the file. For
+such an item `progress` is 0 at `startAt` and 1 at `endAt`; otherwise it is
+`currentTime / duration`.
 
 ```ts
 const info = getCurrentAudioInfo(0);

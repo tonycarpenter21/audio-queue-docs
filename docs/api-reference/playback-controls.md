@@ -13,13 +13,37 @@ seekTo(channelNumber: number, positionMs: number): boolean
 seekBy(channelNumber: number, offsetMs: number): boolean
 ```
 
-Both return `false` when nothing is playing or the position is not a finite number. Positions are
-clamped to the item's length.
+Both return `false` when the channel has no item or the position is not a finite number.
+Positions are milliseconds in the file, like `currentTime`, and are clamped to the file.
 
 ```ts
 seekTo(0, 60000); // 1:00
 seekBy(0, 15000); // forward 15 s
 seekBy(0, -15000); // back 15 s
+```
+
+An item with `endAt` is a [segment](sprites-and-cues#segments): its seeks are clamped to the
+segment instead, from `startAt` to `endAt`. `seekTo(channel, 0)` restarts it at its own start, and
+seeking to its end or beyond ends it, as reaching `endAt` does.
+
+### A scrubber
+
+`progress` runs from 0 to 1 across what the item plays: the whole file, or the segment of an item
+with `endAt`. `currentTime` and `duration` are always positions in the file. So a bar that shows
+`progress` maps a click back like this:
+
+```ts
+// x is where the user clicked on the bar, from 0 (left edge) to 1 (right edge).
+const scrubFile = (x: number): boolean => {
+  const info = getCurrentAudioInfo(0);
+  return info ? seekTo(0, x * info.duration) : false;
+};
+
+// An item with endAt: the bar covers the segment, not the file.
+const line = { endAt: 4200, startAt: 3000 };
+await queueAudio('/voice/all-lines.mp3', 2, line);
+const scrubSegment = (x: number): boolean =>
+  seekTo(2, line.startAt + x * (line.endAt - line.startAt));
 ```
 
 ## Start position
@@ -31,6 +55,9 @@ const saved = Number(localStorage.getItem('episode-42') ?? 0);
 await queueAudio('/episodes/42.mp3', 0, { startAt: saved });
 onAudioProgress(0, (info) => localStorage.setItem('episode-42', String(info.currentTime)));
 ```
+
+`startAt` by itself is only where playback begins: the listener can seek back before it, and
+`progress` covers the whole file.
 
 ## Speed
 
@@ -61,7 +88,11 @@ getRepeatMode(channelNumber?: number): RepeatMode
 | `'one'` | The same item plays again.                          |
 | `'all'` | The item moves to the end, so the queue repeats.    |
 
-Stopped and failed items are not repeated.
+Each play-through fires its own start and complete events. With `'all'`, an item that is skipped
+(`stopCurrentAudioInChannel`, the lock screen's next button) moves to the end of the queue as
+well, so the whole queue keeps repeating. An item that fails leaves the rotation, and stopping the
+channel (`stopAllAudioInChannel`, or `interrupt`) clears it. With `'one'`, skipping moves on to the
+next item.
 
 ## Gaps
 
@@ -75,6 +106,10 @@ Adds silence between items, for example between quiz questions or language-cours
 ```ts
 setChannelGap(2, 1500);
 ```
+
+The gap is a number of milliseconds from 0 (no gap) to 2147483647, the longest a browser timer can
+wait; anything else throws a `RangeError`. With repeat mode `'one'` the gap comes between the
+repeats, and it is silent there too, also for a segment. No cue fires during a gap.
 
 ## Crossfade
 
@@ -107,10 +142,17 @@ clearHistory(channelNumber?: number): void
 The last `historySize` (default 20) finished items per channel, oldest first. Each entry has the
 item's `id`, `src`, `fileName`, `metadata`, the `reason` it finished, `playedMs`, and `finishedAt`.
 
+`playedMs` is the audio that was heard, in milliseconds of the file, not the position the item
+reached: `startAt` and seeks are not counted, every pass of a loop is, and with repeat mode
+`'one'` each play-through reports its own. An episode resumed at 12:34 and stopped a minute later
+reports 60000; a segment that played through reports its own length; an item stopped before it
+started reports 0. Because it counts the file, a minute of listening at double speed is 120000.
+The complete event carries the same number.
+
 ```ts
 for (const entry of getHistory(0)) {
   const completed = entry.reason === 'ended';
-  console.log(entry.fileName, completed ? 'finished' : `stopped after ${entry.playedMs} ms`);
+  console.log(entry.fileName, completed ? 'finished' : `left after ${entry.playedMs} ms of audio`);
 }
 setQueueConfig({ historySize: 100 }); // 0 turns history off
 ```

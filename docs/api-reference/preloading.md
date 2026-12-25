@@ -36,12 +36,20 @@ console.log(isAudioPreloaded('/sfx/sprite.mp3')); // true
 
 `preloadAudio` never rejects. Each `PreloadResult` has:
 
-| Field   | Type                 | Description                                                  |
-| ------- | -------------------- | ------------------------------------------------------------ |
-| `src`   | `string`             | The resolved URL.                                            |
-| `ok`    | `boolean`            | Whether the file is now in memory.                           |
-| `bytes` | `number`             | Size in bytes (0 when it failed).                            |
-| `error` | `Error \| undefined` | Network error, HTTP status, timeout or missing CORS headers. |
+| Field   | Type                 | Description                                         |
+| ------- | -------------------- | --------------------------------------------------- |
+| `src`   | `string`             | The resolved URL (empty for an empty source).       |
+| `ok`    | `boolean`            | Whether the file is now in memory.                  |
+| `bytes` | `number`             | Size in bytes (0 when `ok` is false).               |
+| `error` | `Error \| undefined` | Why `ok` is false.                                  |
+
+`ok` is `true` only when the file is in memory when the call resolves. It is `false`, with an
+`error`, when:
+
+- the download failed: a network error, an HTTP error status, a timeout, or missing CORS headers;
+- the source is an empty string (nothing is downloaded: an empty URL would be the page itself);
+- the file was released with `releasePreloadedAudio`, or the queue was reset with
+  `destroyAllChannels()`, before the download arrived.
 
 A file that failed still plays normally from the network. Calling `preloadAudio` again retries
 it; calling it for a file that is loading or loaded does not download it twice.

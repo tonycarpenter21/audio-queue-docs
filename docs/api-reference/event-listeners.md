@@ -50,6 +50,15 @@ offAudioCue(0);
 `onAudioProgress` reports the position as playback moves, and also fires when the current item's
 volume, muting or speed changes (so a paused player's UI stays right).
 
+`onAudioPause` and `onAudioResume` are about the current item. Besides your own calls they fire
+for pauses and plays the browser or operating system makes, and:
+
+- `onAudioPause` fires when a resume does not start (see
+  [A resume that does not start](pause-resume#a-resume-that-does-not-start)).
+- `onAudioResume` fires when a skip (`stopCurrentAudioInChannel`) or an `interrupt` on a paused
+  channel plays the next item.
+- A paused channel that is stopped, or runs out of items, fires `onAudioComplete` only.
+
 ## Payloads
 
 | Event      | Payload fields                                                                                  |
@@ -62,6 +71,16 @@ volume, muting or speed changes (so a paused player's UI stays right).
 | cue        | `active`, `channelNumber`, `cue`, `fileName`, `id`, `index`, `metadata`, `src`                  |
 
 All times are in milliseconds. `fileName` is plain text (not HTML-escaped).
+
+- `playedMs` (complete) is the audio that was heard, in milliseconds of the file, not the
+  position reached: `startAt` and seeks are not counted, and every pass of a loop is (see
+  [History](playback-controls#history)).
+- `remainingInQueue` (complete) is the number of items left on the channel once this one is gone.
+  For an item replaced with `interrupt`, that includes the item that replaced it.
+- `remainingInQueue` (error) is the number of items waiting behind the failing one. A failed item
+  is removed; one blocked by autoplay stays at the front.
+- `progress` in `AudioInfo` runs across what the item plays: the file, or the segment of an item
+  with `endAt`. `currentTime` and `duration` are positions in the file.
 
 Subscribing to an invalid channel throws a `RangeError`. A listener that throws is logged and does
 not affect other listeners or playback.

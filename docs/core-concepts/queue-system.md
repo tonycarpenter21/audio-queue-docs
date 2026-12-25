@@ -18,12 +18,15 @@ console.log(getQueueSnapshot(0)?.items.map((item) => item.fileName)); // ['a.mp3
 
 ## What happens when you queue
 
-1. The source is checked: a non-empty URL string or a `Blob`/`File`, otherwise `TypeError`.
-2. Options are checked (`maxQueueSize`, `endAt`, `cues`), otherwise `RangeError`.
-3. With `dedupeMs`, a repeat of a recent source is skipped (the handle settles with `'skipped'`).
-4. With `interrupt`, the channel is cleared first.
-5. The queue limit is applied (see below).
+1. The source is checked: a non-empty URL string or a `Blob`/`File`, otherwise `TypeError`. A
+   `maxQueueSize` below 1 is a `RangeError`.
+2. With `dedupeMs`, a repeat of a recent source is skipped (the handle settles with `'skipped'`).
+3. `endAt` and `cues` are checked, otherwise `RangeError`.
+4. The queue limit is applied (see below). With `interrupt` only the new item counts.
+5. With `interrupt`, everything on the channel makes way for the new item.
 6. The item is added and `onQueueChange` fires. If the channel was idle, it starts playing.
+
+A call that is rejected changes nothing: it stops, drops and records nothing.
 
 The returned handle resolves right away:
 
@@ -78,20 +81,22 @@ An item leaves the front of the queue when it:
 | Event                              | `reason`/outcome | Next item                               |
 | ---------------------------------- | ---------------- | --------------------------------------- |
 | plays to the end (or `endAt`)      | `'ended'`        | starts (after the gap, if one is set)   |
-| is skipped with `stopCurrentAudioInChannel` | `'stopped'` | starts                               |
+| is skipped with `stopCurrentAudioInChannel` | `'stopped'` | starts, also on a paused channel     |
 | fails to load or play              | `'error'`        | starts                                  |
 | is cleared by `stopAllAudioInChannel` or `interrupt` | `'stopped'` | -                           |
 
-If the channel is paused when an item ends or fails, the next item waits paused.
+If the channel is paused when an item ends or fails, the next item waits paused. A skip on a
+paused channel plays the next item and fires `onAudioResume` for it.
 
 ## Repeating
 
 ```ts
 setRepeatMode(0, 'one'); // replay the current item
-setRepeatMode(0, 'all'); // each finished item goes to the end of the queue
+setRepeatMode(0, 'all'); // each item that ends or is skipped goes to the end of the queue
 setRepeatMode(0, 'off');
 ```
 
+With `'all'`, an item that fails leaves the rotation, and stopping the channel clears it.
 `loop: true` on an item repeats just that item until it is stopped.
 
 ## Memory

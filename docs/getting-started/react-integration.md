@@ -36,7 +36,8 @@ export function ProgressBar({ channel = 0 }: { channel?: number }) {
 
 `createChannelStore` exposes a channel as a store that React's `useSyncExternalStore` reads
 directly: the component re-renders when the current item, its position, volume or speed, the
-pause state or the queue changes, and never otherwise. Create stores once, outside components;
+pause state or the queue changes, and never otherwise. Volume includes muting and ducking, and
+those changes arrive while the channel is paused too. Create stores once, outside components;
 they keep working through `destroyAllChannels()`.
 
 ```tsx
@@ -87,6 +88,9 @@ The third argument makes it work with server rendering: the snapshot of an unuse
 empty.
 
 File names and metadata are plain text, so render them directly; React escapes them for you.
+
+If you call `subscribe` yourself: a subscriber that throws does not keep the new state from the
+other subscribers. The error goes to the queue's `logger`.
 
 ## Strict Mode and cleanup
 

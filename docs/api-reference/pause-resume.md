@@ -25,7 +25,7 @@ await togglePauseChannel(0);
 Items that finish or fail while a channel is paused leave the next item waiting, paused.
 
 `resumeChannel` resolves once the browser has accepted or refused playback, or after
-`loadTimeoutMs` if it has not answered by then.
+`loadTimeoutMs` if it has not answered by then (with `loadTimeoutMs: 0` it waits for the answer).
 
 ## A resume that does not start
 
@@ -50,8 +50,8 @@ fade, is handled the same way:
   on the next tap by itself; the next resume starts it.
 
 `resumeChannel` and `resumeWithFade` also try an item that has never played and is still
-[waiting for a user gesture](error-handling#autoplay), so a play button of your own (or the
-lock screen's) starts it.
+[waiting for a user gesture](error-handling#autoplay), so a play button of your own starts it, and
+so does the lock screen's for its connected channel.
 
 With `debug: true`, the log says which of these happened.
 

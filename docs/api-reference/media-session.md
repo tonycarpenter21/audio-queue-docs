@@ -70,6 +70,9 @@ the whole queue (on iOS, music on another channel would otherwise keep playing a
   item, otherwise the item of a channel that play would resume.
 - **The position** is shown for an item with a known length. It is taken off for a live stream,
   when no item is shown, and on disconnect.
+- The controls are brought up to date when you connect and whenever an item starts, pauses,
+  resumes, reports progress or completes. A first item therefore appears when it starts playing,
+  not while it is still loading or waiting for a user gesture.
 
 The state shown is one of three:
 

@@ -32,8 +32,9 @@ await item.started; // true once it plays, false if it never does
 await item.finished; // 'ended' | 'stopped' | 'error' | 'removed' | 'skipped'
 ```
 
-It rejects with a `TypeError` for an empty or non-string source, a `RangeError` for an invalid
-channel or option, and an `Error` when the queue limit is reached (unless `dropOldestWhenFull`).
+It rejects with a `TypeError` for an empty source or one that is neither a string nor a `Blob`, a
+`RangeError` for an invalid channel or option, and an `Error` when the queue limit is reached
+(unless `dropOldestWhenFull`).
 
 ### Options
 
